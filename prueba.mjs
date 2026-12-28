@@ -33,7 +33,7 @@ assert.equal(soloHttps('javascript:alert(1)'), '');
 assert.equal(aTexto('<a href="x">Ana &amp; Luis</a> &#233;&#x41;'), 'Ana & Luis éA');
 
 const pagina = (pageid, extra = {}, meta = {}) => ({
-  pageid, index: pageid, title: `File:Class car ${pageid}.jpg`,
+  pageid, index: pageid, title: `File:Class car zzcar ${pageid}.jpg`,
   imageinfo: [{
     url: `https://upload.wikimedia.org/a/${pageid}.jpg`, thumburl: `https://upload.wikimedia.org/a/960px-${pageid}.jpg`,
     descriptionurl: 'https://commons.wikimedia.org/wiki/x', width: 4000, height: 2500,
@@ -82,23 +82,45 @@ globalThis.fetch = async (direccion) => {
   if (u.hostname === 'commons.wikimedia.org') return json({ query: { pages: [pagina(2), pagina(1)] } });
   return json({ page_count: 1, results: [{ ...abierta, url: 'https://upload.wikimedia.org/a/1.jpg' }] });
 };
-const todo = { foto: 'car OR faro', formato: 'ordenador' };
+const todo = { foto: 'zzcar OR qwfaro', formato: 'ordenador' };
 const r = await crearBusqueda(todo).siguiente();
 assert.deepEqual(r.fondos.map((f) => f.id), ['c1', 'c2']); // sin repetidos (ni el de Openverse)
 assert.deepEqual([r.fin, r.avisos], [true, []]);
 assert.equal(new URL(pedidas.find((p) => p.includes('openverse'))).searchParams.get('license'), 'cc0,pdm,by,by-sa');
 
 // Con catálogo, se intercala y sigue en tandas; una foto a secas no lo usa.
-const mezcla = crearBusqueda({ ...CATEGORIAS[0], foto: 'car OR faro', formato: 'ordenador' });
+const mezcla = crearBusqueda({ ...CATEGORIAS[0], foto: 'zzcar OR qwfaro', formato: 'ordenador' });
 const primera = await mezcla.siguiente();
 assert.deepEqual(primera.fondos.slice(0, 4).map((f) => f.id[0]), ['a', 'c', 'a', 'c']);
 assert.equal(primera.fin, false);
 assert.equal((await mezcla.siguiente()).fondos.length, 24);
 assert.ok((await crearBusqueda({ ...todo, anime: [], tipo: 'foto' }).siguiente()).fondos.every((f) => f.id[0] !== 'a'));
 
+// Commons falla: salen las fotos guardadas, se avisa y no se le vuelve a llamar en 30 segundos.
+const ahora = Date.now;
+falla = (host) => host === 'commons.wikimedia.org';
+for (const [nombre, formato] of [['Abstracto', 'ordenador'], ['Música', 'movil'], ['Desiertos', 'movil'], ['Café', 'tableta']]) {
+  pedidas = [];
+  const { fondos, avisos } = await crearBusqueda({ ...CATEGORIAS.find((x) => x.nombre === nombre), museo: undefined, formato }).siguiente();
+  assert.ok(fondos.length >= 8 && fondos.every((f) => f.id[0] === 'c' && f.autor && f.licenciaUrl !== undefined), nombre);
+  assert.match(avisos.join(), /saturado/);
+  assert.equal(pedidas.filter((p) => p.includes('commons.wikimedia.org')).length, nombre === 'Abstracto' ? 1 : 0, nombre);
+}
+const { deReserva } = await import('./fuentes.js');
+assert.ok((await deReserva({ palabras: ['violin'], parte: 0.6, formato: 'movil' })).every((f) => /violin/i.test(f.titulo)));
+const deReservas = (await crearBusqueda({ foto: 'desert', estricta: true }).siguiente()).fondos;
+assert.ok(deReservas.length > 4);
+assert.equal((await crearBusqueda({ foto: 'qwzz', estricta: true }).siguiente().catch(() => ({ fondos: [] }))).fondos.length, 0);
+Date.now = () => ahora() + 31000;
+pedidas = [];
+await crearBusqueda({ foto: 'desert', estricta: true }).siguiente();
+assert.equal(pedidas.filter((p) => p.includes('commons.wikimedia.org')).length, 1); // pasada la pausa, se prueba otra vez
+Date.now = () => ahora() + 62000;
+
 falla = () => true;
-await assert.rejects(crearBusqueda(todo).siguiente());
-assert.equal((await crearBusqueda({ ...CATEGORIAS[0] }).siguiente()).fondos.length, 24); // el catálogo no necesita red
+await assert.rejects(crearBusqueda({ foto: 'qwzz' }).siguiente());
+Date.now = () => ahora() + 93000;
+assert.equal((await crearBusqueda({ ...CATEGORIAS[0] }).siguiente()).fondos.filter((f) => f.id[0] === 'a').length, 24); // el catálogo no necesita red
 
 falla = () => false;
 pedidas = [];
@@ -208,6 +230,25 @@ parada.abort();
 await assert.rejects(interpretar('lince', parada.signal), { name: 'AbortError' });
 assert.equal(validar({ formato: 'tableta' }).formato, 'tableta');
 
+// Reserva: cada foto con autor, licencia libre y enlace; cada tema, con fondos en los tres formatos.
+const { FOTOS, LICENCIAS } = await import('./reserva.js');
+assert.equal(new Set(FOTOS.map(([id]) => id)).size, FOTOS.length);
+for (const [id, ruta, ancho, alto, titulo, autor, licencia, temas] of FOTOS) {
+  assert.ok(id > 0 && ancho > 0 && alto > 0 && titulo && autor && temas.length, ruta);
+  assert.match(ruta, /^[0-9a-f]\/[0-9a-f]{2}\/[^/?#]+\.(jpe?g|png|webp)$/i);
+  assert.match(licencia, /^(cc0|cc[ -]by([ -]sa)?($|[ -]\d)|cc[ -]sa|public domain|pd\b|no restrictions|attribution|gfdl|fal$|copyrighted free use)/i, ruta);
+  assert.doesNotMatch(licencia, /\b(nc|nd)\b/i);
+  assert.ok(licencia in LICENCIAS && temas.every((t) => CATEGORIAS.some((x) => x.nombre === t)), ruta);
+}
+
+// Ningún tema de fotos se queda vacío sin Commons (los japoneses tiran del museo de Cleveland).
+for (const x of CATEGORIAS.filter((y) => y.tipo !== 'anime' && y.foto && !y.museo)) {
+  for (const formato of ['ordenador', 'movil', 'tableta']) {
+    const fondos = await deReserva({ nombre: x.nombre, palabras: [], parte: 0.01, formato });
+    assert.ok(fondos.length >= 8, `${x.nombre} ${formato}: ${fondos.length}`);
+  }
+}
+
 // Catálogo de anime
 assert.equal(ANIME.length, 631);
 for (const [archivo, ancho, alto, titulo, temas, autor, pag] of ANIME) {
@@ -219,6 +260,7 @@ for (const [archivo, ancho, alto, titulo, temas, autor, pag] of ANIME) {
 }
 const dibujos = delCatalogo({ temas: [] });
 assert.equal(dibujos[0].autor, 'David Revoy');
+assert.ok(CATEGORIAS.filter((x) => x.tipo === 'anime' && !x.museo).every((x) => delCatalogo({ temas: x.anime, formato: 'tableta' }).length >= 8));
 assert.ok(dibujos.every((f) => f.id[0] === 'a' && f.autor && f.licencia && f.pagina && f.ancho / f.alto >= 1.2));
 assert.ok(delCatalogo({ temas: [], minimo: 3840 }).every((f) => f.ancho >= 3840));
 assert.deepEqual(delCatalogo({ temas: [] }).map((f) => f.id), dibujos.map((f) => f.id)); // mezcla estable
@@ -280,6 +322,7 @@ for (const extra of [{ title: 'Nude in a landscape' }, { description: 'Copyright
   assert.equal(deCleveland(cuadro(extra), 'ordenador'), null);
 }
 
+Date.now = () => ahora() + 200000; // ya sin pausa
 // Tramos de Commons en móvil, NASA y museos en la búsqueda, tamaño mínimo y totales
 globalThis.fetch = async (direccion) => {
   pedidas.push(String(direccion));
@@ -301,7 +344,7 @@ assert.ok(enviadas('commons.wikimedia.org').every((u) => u.searchParams.get('gsr
 
 pedidas = [];
 const espacio = await crearBusqueda({ foto: 'galaxy', estricta: true, minimo: 3840 }).siguiente();
-assert.deepEqual(espacio.fondos.map((f) => f.fuente), ['NASA']);
+assert.ok(espacio.fondos.some((f) => f.fuente === 'NASA') && espacio.fondos.every((f) => Math.max(f.ancho, f.alto) >= 3840));
 assert.match(enviadas('commons.wikimedia.org')[0].searchParams.get('gsrsearch'), /filew:>3839/);
 
 pedidas = [];

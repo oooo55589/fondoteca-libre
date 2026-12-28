@@ -2,8 +2,8 @@
 import {
   CATEGORIAS, COLORES, cifraPortada, coloresDe, conComentario, conDueno, crearBusqueda, credito, esperar, interpretar,
   nombreArchivo, normalizar, selloDe, sugerir, terminoProhibido, totales, traducir,
-} from './fuentes.js?v=2';
-import { preguntar } from './ia.js?v=2';
+} from './fuentes.js?v=3';
+import { preguntar } from './ia.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const raiz = document.documentElement;
@@ -301,7 +301,9 @@ async function cargarMas() {
   cargando = false;
   $('mas').disabled = false;
   $('mas').hidden = fin;
-  $('avisos').textContent = fallo ? 'No se ha podido buscar. Revisa tu conexión y vuelve a intentarlo.' : avisos.join(' ');
+  $('avisos').textContent = !fallo ? avisos.join(' ')
+    : lista.length ? 'Las fuentes de fotos no responden ahora. Pulsa «Cargar más fondos» en un rato.'
+      : 'No se ha podido buscar. Revisa tu conexión y vuelve a intentarlo.';
   if (DE_LA_CUENTA.test($('estado').textContent)) {
     if (lista.length) estado(`${numero.format(lista.length)} fondos`);
     else if (fallo) estado('');

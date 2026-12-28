@@ -1,5 +1,5 @@
 // APIs de imágenes y lógica pura. Sin DOM: también se importa desde Node.
-import { ANIME, AUTORES } from './anime.js?v=2';
+import { ANIME, AUTORES } from './anime.js?v=3';
 
 // c(nombre, búsqueda de fotos, temas del catálogo de anime, tipo, extras)
 // tipo 'foto' no usa nunca el catálogo; en los demás, [] es el catálogo entero.
@@ -39,7 +39,7 @@ export const CATEGORIAS = Object.entries({
   Naturaleza: [
     soloFoto('Montañas', 'mountain'), c('Mar', 'sea coast', ['mar']),
     soloFoto('Bosques', 'forest'), soloFoto('Cascadas', 'waterfall'),
-    soloFoto('Lagos', 'lake'), soloFoto('Desiertos', 'desert dunes'),
+    soloFoto('Lagos', 'lake'), soloFoto('Desiertos', 'desert dunes', { fotoMovil: 'desert OR dunes OR sahara' }),
     soloFoto('Volcanes', 'volcano'), c('Flores', 'flower', ['flores']),
     c('Otoño', 'autumn', ['otono']), c('Cerezos', 'cherry blossom', ['cerezos']),
     c('Nieve', 'snow', ['nieve']),
@@ -66,7 +66,7 @@ export const CATEGORIAS = Object.entries({
   Ambiente: [
     c('Cyberpunk', 'neon city night', ['futuro']), soloFoto('Lluvia', 'rain'),
     c('Acogedor', 'fireplace OR candle', ['interior']), soloFoto('Café', 'coffee cup'),
-    soloFoto('Música', 'musical instrument'), c('Navidad', 'christmas', ['navidad']),
+    soloFoto('Música', '"musical instrument" OR piano OR guitar OR violin OR organ'), c('Navidad', 'christmas', ['navidad']),
     soloFoto('Halloween', 'halloween OR pumpkin'),
   ],
   Arte: [
@@ -544,7 +544,8 @@ export function cabe(ancho, alto, formato, minimo = 0, suelo = true) {
   const r = ancho / alto;
   if (r < 0.4 || r > 2.8) return false; // rollos y panorámicas: de fondo solo se vería una tira
   const forma = formato === 'movil' ? (!suelo || alto >= 1600) && r <= 0.8
-    : formato === 'tableta' ? (!suelo || ancho >= 1900) && r >= 0.8 && r <= 1.3
+    // El catálogo propio no tiene casi nada cuadrado: en tableta (4:3 o 3:4) una 3:2 solo pierde los bordes.
+    : formato === 'tableta' ? (suelo ? ancho >= 1900 && r >= 0.8 && r <= 1.3 : r >= 0.6 && r <= 1.6)
       : (!suelo || ancho >= 1920) && r >= 1.2;
   return forma && Math.max(ancho, alto) >= minimo;
 }
@@ -735,7 +736,55 @@ export function coloresDe(rgba) {
   return partes;
 }
 
+// ---------- Reserva ----------
+
+// Fotos de Commons ya elegidas, con autor y licencia, para cuando Commons está saturado o tiene muy pocas.
+const ARCHIVO = 'https://upload.wikimedia.org/wikipedia/commons/';
+const MINIATURAS = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/';
+
+export async function deReserva({ nombre, palabras, parte, formato, minimo = 0, deJapon = false }) {
+  const { FOTOS, LICENCIAS } = await import('./reserva.js?v=3');
+  const temas = new Map(CATEGORIAS.map((x) => [x.nombre, x]));
+  const elegir = (vale) => FOTOS.flatMap(([id, ruta, ancho, alto, titulo, autor, licencia, suyos]) => {
+    if (!vale(ancho, alto)) return [];
+    const delTema = suyos.includes(nombre);
+    if (!delTema && nombre) return [];
+    const deLaFoto = suyos.map((n) => temas.get(n)).filter((x) => (x.ukiyo !== undefined) === deJapon);
+    // Un tema con alternativas («piano OR guitar») no dice cuál sale en la foto: ahí solo cuenta el título.
+    const seguras = deLaFoto.map((x) => x.ukiyo ?? x.foto).filter((t) => !t.includes(' OR ')).join(' ');
+    const nota = delTema ? 1 : deLaFoto.length ? puntos(titulo, seguras, palabras, parte) : -1;
+    if (nota < 0) return [];
+    const archivo = ruta.split('/').pop();
+    const tamano = (px) => (ancho > px ? `${MINIATURAS}${ruta}/${px}px-${archivo}` : ARCHIVO + ruta);
+    return [{
+      id: `c${id}`,
+      fuente: 'Wikimedia Commons',
+      titulo,
+      autor,
+      licencia,
+      licenciaUrl: LICENCIAS[licencia],
+      pagina: `https://commons.wikimedia.org/wiki/File:${archivo}`,
+      original: ARCHIVO + ruta,
+      mini: tamano(960),
+      muestra: tamano(120),
+      puntos: nota,
+      media: tamano(1920),
+      ancho,
+      alto,
+    }];
+  });
+  const fondos = elegir((ancho, alto) => cabe(ancho, alto, formato, minimo));
+  if (!nombre || formato === 'ordenador' || fondos.length >= 12) return fondos;
+  // Pocas verticales: se completa con anchas del tema, con altura de sobra para que el móvil o la tableta las recorte.
+  const anchas = elegir((ancho, alto) => alto >= 2400 && !cabe(ancho, alto, formato, minimo) && cabe(ancho, alto, 'ordenador', minimo));
+  return [...fondos, ...anchas.slice(0, 12 - fondos.length).map((f) => ({ ...f, puntos: 0 }))];
+}
+
 // ---------- Búsqueda ----------
+
+// Tras un fallo no se vuelve a llamar a Commons en este rato, aunque se cambie de tema.
+const PAUSA = 30000;
+let pausaHasta = 0;
 
 const ESPACIO = new Set(`space galaxy nebula planet moon star starry mars jupiter saturn earth astronaut rocket telescope
 eclipse comet hubble spaceship cosmos universe milky aurora supernova satellite`.split(/\s+/));
@@ -768,7 +817,7 @@ async function juntar(queda, pedir) {
 // estricta: lo que ha escrito el usuario; cada foto tiene que ir de eso. Las categorías ya vienen afinadas.
 export function crearBusqueda({
   foto: fotoBase = '', fotoMovil, estricta = false, anime, buscar, tipo = 'ambos',
-  formato = 'ordenador', minimo = 0, nasa, museo, ukiyo,
+  formato = 'ordenador', minimo = 0, nasa, museo, ukiyo, nombre,
 }, signal) {
   const movil = formato === 'movil';
   const foto = (movil && fotoMovil) || fotoBase;
@@ -791,6 +840,7 @@ export function crearBusqueda({
   let offsetC = 0;
   let paginaO = 1;
   let sinOpenverse = false;
+  let conReserva = false;
   let finC = !conFoto;
   let finO = !conFoto || deJapon;
 
@@ -805,6 +855,16 @@ export function crearBusqueda({
   });
 
   async function commons() {
+    if (Date.now() < pausaHasta) throw new Error('Commons está en pausa.');
+    try {
+      return await pedirCommons();
+    } catch (error) {
+      if (!signal?.aborted) pausaHasta = Date.now() + PAUSA;
+      throw error;
+    }
+  }
+
+  async function pedirCommons() {
     let tamano = TRAMOS[formato][tramoC];
     if (formato === 'ordenador' && minimo > 1920) tamano = `filew:>${minimo - 1}`;
     const direccion = url(COMMONS, {
@@ -895,7 +955,17 @@ export function crearBusqueda({
     };
     const fotos = async () => {
       const deC = finC ? [] : await intentar('Wikimedia Commons', () => juntar(() => !finC, commons));
-      // Openverse solo rellena.
+      if (deC.length < 12 && !conReserva && !signal?.aborted) {
+        const guardadas = nuevos(await deReserva({ nombre, palabras: deJapon ? resto.split(' ').filter(Boolean) : palabras, parte, formato, minimo, deJapon }).catch(() => []));
+        conReserva = true;
+        if (guardadas.length) {
+          bien++;
+          const i = avisos.indexOf('Wikimedia Commons no responde ahora.');
+          if (i >= 0) avisos[i] = 'Wikimedia Commons está saturado. Te enseño fotos ya elegidas; en un rato habrá más.';
+          deC.push(...guardadas);
+        }
+      }
+      // Openverse solo rellena: sin cuenta deja 10 búsquedas al día.
       const deO = !finO && deC.length < 12 ? await intentar('Openverse', openverse) : [];
       return [...deC, ...deO];
     };
