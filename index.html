@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Fondos de pantalla con licencia que permite usarlos: fotos, ilustraciones de estilo anime, grabados japoneses y cuadros, cada uno con su autor y su licencia a la vista.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e8f1fa">
+  <title>Fondoteca Libre: fondos de pantalla con permiso</title>
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <script src="tema.js?v=1"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="estilo.css?v=1">
+  <script type="module" src="app.js?v=1"></script>
+</head>
+<body>
+  <a class="saltar" href="#fondos">Saltar a los fondos</a>
+
+  <header class="portada" id="portada">
+    <div class="marco" aria-hidden="true"><div class="lienzo" id="lienzo"></div></div>
+    <div class="velo"></div>
+    <div class="cabecera">
+      <h1 class="marca">Fondoteca <span class="sello">Libre</span></h1>
+      <div class="ajustes">
+        <button type="button" class="boton" id="movimiento">Quitar animaciones</button>
+        <button type="button" class="boton cambia-tema">Modo claro</button>
+      </div>
+    </div>
+    <div class="centro">
+      <p class="reloj" id="reloj"></p>
+      <p class="fecha" id="fecha"></p>
+      <form class="buscador" id="buscador" role="search">
+        <div class="combo">
+          <input id="campo" type="search" maxlength="200" autocomplete="off" enterkeyhint="search" placeholder="Coches clásicos de noche con neones" aria-label="Qué fondo quieres" role="combobox" aria-expanded="false" aria-controls="sugerencias" aria-autocomplete="list">
+          <ul class="sugerencias" id="sugerencias" role="listbox" aria-label="Sugerencias" hidden></ul>
+        </div>
+        <button class="boton principal" value="palabras">Buscar</button>
+        <button class="boton" value="ia">Preguntar a la IA</button>
+      </form>
+      <p class="nota" id="aviso-portada" aria-live="polite"></p>
+      <p class="nota" id="cuantas">Más de 690.000 imágenes con permiso</p>
+    </div>
+    <div class="pie-portada">
+      <a id="credito" target="_blank" rel="noopener noreferrer" hidden></a>
+      <div class="mandos">
+        <button type="button" class="redondo" id="antes" aria-label="Fondo anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="redondo" id="pausa" aria-label="Pausar el cambio de fondos"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="icono-pausa" d="M9 5v14M15 5v14"/></svg></button>
+        <button type="button" class="redondo" id="despues" aria-label="Fondo siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="barra-filtros">
+    <div class="temas">
+      <button type="button" class="boton" popovertarget="indice">Todos los temas</button>
+      <nav class="categorias" id="categorias" aria-label="Categorías"></nav>
+    </div>
+    <div class="mandos-barra">
+      <div class="formatos" role="group" aria-label="Formato">
+        <button type="button" data-formato="ordenador" aria-pressed="false">Ordenador</button>
+        <button type="button" data-formato="movil" aria-pressed="false">Móvil</button>
+        <button type="button" data-formato="tableta" aria-pressed="false">Tableta</button>
+      </div>
+      <button type="button" class="boton" id="subir">Buscar</button>
+      <button type="button" class="boton cambia-tema">Modo claro</button>
+    </div>
+  </div>
+
+  <nav class="indice" id="indice" popover aria-label="Todos los temas">
+    <button type="button" class="boton" popovertarget="indice" popovertargetaction="hide">Cerrar</button>
+    <div class="grupos" id="grupos"></div>
+  </nav>
+
+  <main id="fondos" tabindex="-1">
+    <h2 id="titulo">Todo</h2>
+    <p class="correccion" id="correccion" hidden><span id="corregido" aria-live="polite"></span> <button type="button" class="boton" id="tal-cual"></button></p>
+    <div class="filtros">
+      <div class="formatos" role="group" aria-label="Tamaño">
+        <button type="button" data-minimo="0" aria-pressed="true">Cualquiera</button>
+        <button type="button" data-minimo="2560" aria-pressed="false">2K o más</button>
+        <button type="button" data-minimo="3840" aria-pressed="false">4K o más</button>
+      </div>
+      <div class="colores" id="colores" role="group" aria-label="Color">
+        <button type="button" data-color="" aria-pressed="true">Todos</button>
+      </div>
+    </div>
+    <p class="aviso"><span id="estado" aria-live="polite"></span> <span id="cuenta"></span></p>
+    <div class="cercanos" id="cercanos"></div>
+    <section class="ia" id="panel-ia" aria-label="Conversación con la IA" hidden>
+      <p class="frase" id="frase" aria-live="polite"></p>
+      <p class="suave" id="entendido"></p>
+      <form class="cambio" id="cambio">
+        <input id="campo-cambio" maxlength="200" autocomplete="off" placeholder="Pídele un cambio" aria-label="Pídele un cambio">
+        <button class="boton">Cambiar</button>
+      </form>
+      <p class="suave">La IA es Pollinations, un servicio gratuito externo. No escribas datos personales.</p>
+    </section>
+    <p class="suave" id="avisos" aria-live="polite"></p>
+    <div class="galeria" id="galeria"></div>
+    <div id="centinela"></div>
+    <button type="button" class="boton mas" id="mas" hidden>Cargar más fondos</button>
+  </main>
+
+  <footer>
+    <p id="totales"></p>
+    <p>Cada imagen pertenece a su autor y lleva su licencia a la vista. CC BY y CC BY-SA piden citar al autor; CC BY-SA, además, compartir tus cambios con la misma licencia. Una licencia libre no cubre marcas ni el derecho de imagen de las personas que salgan.</p>
+    <p>Esta web está hecha con <a href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Openverse</a>, pero Openverse no la respalda ni la certifica.</p>
+    <p>Las imágenes de la NASA no implican su respaldo. El Museo de Arte de Cleveland no respalda esta web.</p>
+    <p>El catálogo de estilo anime va con la web; el resto de imágenes se cargan directamente desde sus sitios.</p>
+    <p>¿Ves algo que no debería estar? Avisa en <a href="https://github.com/oooo55589/fondoteca-libre/issues" target="_blank" rel="noopener noreferrer">https://github.com/oooo55589/fondoteca-libre/issues</a>.</p>
+  </footer>
+
+  <dialog class="visor" id="visor" aria-labelledby="visor-titulo">
+    <div class="visor-cabecera">
+      <div class="vistas" role="group" aria-label="Vista">
+        <button type="button" data-vista="entero" aria-pressed="true">Entero</button>
+        <button type="button" data-vista="pc" aria-pressed="false">En el ordenador</button>
+        <button type="button" data-vista="telefono" aria-pressed="false">En el móvil</button>
+      </div>
+      <button type="button" class="redondo" id="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="escena" id="escena" data-vista="entero">
+      <div class="aparato">
+        <img id="grande" alt="">
+        <div class="hora-movil" aria-hidden="true"><span data-hora></span><small data-fecha></small></div>
+        <div class="barra-tareas" aria-hidden="true"><i></i><i></i><i></i><i></i><span data-hora></span></div>
+      </div>
+    </div>
+    <div class="ficha">
+      <div class="paso">
+        <button type="button" class="redondo" id="visor-antes" aria-label="Fondo anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button type="button" class="redondo" id="visor-despues" aria-label="Fondo siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <h2 id="visor-titulo"></h2>
+      <dl>
+        <dt>Autor</dt><dd id="d-autor"></dd>
+        <dt>Resolución</dt><dd id="d-resolucion"></dd>
+        <dt>Licencia</dt><dd id="d-licencia"></dd>
+        <dt>Fuente</dt><dd id="d-fuente"></dd>
+      </dl>
+      <p id="d-ia" hidden>Hecha con IA</p>
+      <p class="suave" id="d-adaptada" hidden>Copia adaptada en tamaño</p>
+      <div class="acciones">
+        <button type="button" class="boton principal" id="descargar">Descargar</button>
+        <a class="boton" id="abrir" target="_blank" rel="noopener noreferrer">Abrir original</a>
+        <a class="boton" id="ver" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <p class="suave" id="estado-descarga" aria-live="polite"></p>
+    </div>
+  </dialog>
+</body>
+</html>
