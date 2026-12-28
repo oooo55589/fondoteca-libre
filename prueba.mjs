@@ -209,7 +209,7 @@ await assert.rejects(interpretar('lince', parada.signal), { name: 'AbortError' }
 assert.equal(validar({ formato: 'tableta' }).formato, 'tableta');
 
 // Catálogo de anime
-assert.equal(ANIME.length, 632);
+assert.equal(ANIME.length, 631);
 for (const [archivo, ancho, alto, titulo, temas, autor, pag] of ANIME) {
   assert.ok(existsSync(new URL(`anime/${archivo}.jpg`, import.meta.url)), archivo);
   assert.ok(existsSync(new URL(`anime/mini/${archivo}.jpg`, import.meta.url)), archivo);
@@ -328,7 +328,7 @@ await crearBusqueda({ foto: 'galaxy', estricta: true, tipo: 'anime' }).siguiente
 assert.equal(pedidas.length, 0);
 
 const cifras = await totales();
-assert.deepEqual(cifras, { commons: [5, true], nasa: [1, true], cleveland: [2, true], anime: [632, true] });
+assert.deepEqual(cifras, { commons: [5, true], nasa: [1, true], cleveland: [2, true], anime: [631, true] });
 globalThis.fetch = async () => json({}, 500);
 assert.equal(cifraPortada(await totales()), '690.000');
 

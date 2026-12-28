@@ -607,7 +607,6 @@ export const ANIME = [
   ["r605", 3000, 1688, "Tree house", "fantasia naturaleza", 1, "https://www.peppercarrot.com/en/viewer/misc__2012-08-24_Tree-house_by-David-Revoy.html"],
   ["r606", 2905, 3840, "Kinytia", "fantasia", 1, "https://www.peppercarrot.com/en/viewer/misc__2010-10-06_Kinytia_by-David-Revoy.html"],
   ["r607", 2385, 3200, "Electron donor", "ciudad noche personajes", 1, "https://www.peppercarrot.com/en/viewer/misc__2010-08-19-electron-donor_by-David-Revoy.html"],
-  ["r609", 2452, 3468, "Regenerating Him All Night Long", "fantasia noche", 1, "https://www.peppercarrot.com/en/viewer/misc__2010-07-13_Regenerating-Him-All-Night-Long_by-David-Revoy.html"],
   ["r610", 1830, 2500, "Marasmus", "fantasia", 1, "https://www.peppercarrot.com/en/viewer/misc__2010-07-01_Marasmus_by-David-Revoy.html"],
   ["r611", 3141, 1959, "Lezard", "dragones fantasia", 1, "https://www.peppercarrot.com/en/viewer/misc__2009-12-06_Lezard_by-David-Revoy.html"],
   ["r612", 2814, 3840, "Guardienne", "fantasia mar personajes", 1, "https://www.peppercarrot.com/en/viewer/misc__2009-02-20_Guardienne_by-David-Revoy.html"],

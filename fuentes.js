@@ -1,5 +1,5 @@
 // APIs de imágenes y lógica pura. Sin DOM: también se importa desde Node.
-import { ANIME, AUTORES } from './anime.js?v=1';
+import { ANIME, AUTORES } from './anime.js?v=2';
 
 // c(nombre, búsqueda de fotos, temas del catálogo de anime, tipo, extras)
 // tipo 'foto' no usa nunca el catálogo; en los demás, [] es el catálogo entero.

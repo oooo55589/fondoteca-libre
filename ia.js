@@ -1,5 +1,5 @@
 // IA de texto (Pollinations). Sin DOM.
-import { TEMAS, conDueno, conPlazo, terminoProhibido } from './fuentes.js?v=1';
+import { TEMAS, conDueno, conPlazo, terminoProhibido } from './fuentes.js?v=2';
 
 const sys=`You turn a wallpaper request (usually Spanish) into a search. Reply ONLY with one JSON object:
 {"respuesta":"one short friendly sentence in Spanish saying what you will look for","foto":"2-4 ENGLISH keywords for a photo library","anime":["at most 2 themes from the list"],"tipo":"anime"|"foto"|"ambos","formato":"movil"|"ordenador"|"tableta"|null}
